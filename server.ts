@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI, Type } from "@google/genai";
+import OpenAI from "openai";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -18,13 +18,9 @@ async function startServer() {
   const ipLimits = new Map<string, RateLimitInfo>();
   const userLimits = new Map<string, RateLimitInfo>();
 
-  const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY || "",
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
+  const openai = new OpenAI({
+    apiKey: process.env.FIREWORKS_API_KEY || "",
+    baseURL: "https://api.fireworks.ai/inference/v1",
   });
 
   app.get("/api/credits", (req, res) => {
@@ -63,8 +59,8 @@ async function startServer() {
         return res.status(400).json({ error: "Missing summary text." });
       }
 
-      if (!process.env.GEMINI_API_KEY) {
-        return res.status(500).json({ error: "Gemini API key is not configured." });
+      if (!process.env.FIREWORKS_API_KEY) {
+        return res.status(500).json({ error: "Fireworks API key is not configured." });
       }
       
       // Enforce rate limiting
@@ -130,37 +126,13 @@ Then, rewrite that base caption into 4 different styles:
 Return the result as a JSON object with the base_caption and the 4 styles.`;
 
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              base_caption: {
-                type: Type.STRING,
-                description: "The concise, 2-3 sentence factual summary.",
-              },
-              formal: {
-                type: Type.STRING,
-              },
-              sarcastic: {
-                type: Type.STRING,
-              },
-              humorous_tech: {
-                type: Type.STRING,
-              },
-              humorous_non_tech: {
-                type: Type.STRING,
-              },
-            },
-            required: ["base_caption", "formal", "sarcastic", "humorous_tech", "humorous_non_tech"],
-          },
-        },
+      const response = await openai.chat.completions.create({
+        model: "accounts/fireworks/models/llama-v3p1-70b-instruct",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
       });
 
-      const jsonStr = response.text?.trim() || "{}";
+      const jsonStr = response.choices[0]?.message?.content?.trim() || "{}";
       const result = JSON.parse(jsonStr);
 
       res.json(result);
@@ -177,8 +149,8 @@ Return the result as a JSON object with the base_caption and the 4 styles.`;
       if (!base_caption || !style) {
         return res.status(400).json({ error: "Missing base_caption or style." });
       }
-      if (!process.env.GEMINI_API_KEY) {
-        return res.status(500).json({ error: "Gemini API key is not configured." });
+      if (!process.env.FIREWORKS_API_KEY) {
+        return res.status(500).json({ error: "Fireworks API key is not configured." });
       }
       
       const now = Date.now();
@@ -243,12 +215,12 @@ ${base_caption}
 
 Return ONLY the rewritten text, without quotes or JSON formatting.`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        contents: prompt,
+      const response = await openai.chat.completions.create({
+        model: "accounts/fireworks/models/llama-v3p1-70b-instruct",
+        messages: [{ role: "user", content: prompt }],
       });
 
-      const resultText = response.text?.trim() || "";
+      const resultText = response.choices[0]?.message?.content?.trim() || "";
       res.json({ caption: resultText });
     } catch (error: any) {
       console.error("Error regenerating caption:", error);
