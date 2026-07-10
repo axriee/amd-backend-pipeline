@@ -1,0 +1,65 @@
+--- server.ts
++++ server.ts
+@@ -10,6 +10,12 @@
+     },
+   });
+ 
++  // Rate limiting setup
++  interface RateLimitInfo { count: number; resetTime: number; }
++  const globalLimit: RateLimitInfo = { count: 0, resetTime: Date.now() + 24 * 60 * 60 * 1000 };
++  const ipLimits = new Map<string, RateLimitInfo>();
++  const userLimits = new Map<string, RateLimitInfo>();
++
+   // API Route to generate styled captions
+   app.post("/api/generate-captions", async (req, res) => {
+     try {
+@@ -19,6 +25,48 @@
+       if (!process.env.GEMINI_API_KEY) {
+         return res.status(500).json({ error: "Gemini API key is not configured." });
+       }
++      
++      // Enforce rate limiting
++      const now = Date.now();
++      const resetInterval = 24 * 60 * 60 * 1000;
++      if (now > globalLimit.resetTime) {
++        globalLimit.count = 0;
++        globalLimit.resetTime = now + resetInterval;
++        ipLimits.clear();
++        userLimits.clear();
++      }
++      
++      if (globalLimit.count >= 500) {
++        return res.status(429).json({ error: "Global rate limit reached. Please try again later." });
++      }
++      
++      const authHeader = req.headers.authorization;
++      let userId: string | null = null;
++      if (authHeader && authHeader.startsWith('Bearer ')) {
++        userId = authHeader.split(' ')[1];
++      }
++      
++      if (userId && userId !== 'undefined' && userId !== 'null') {
++        let userLimit = userLimits.get(userId);
++        if (!userLimit || now > userLimit.resetTime) {
++          userLimit = { count: 0, resetTime: now + resetInterval };
++          userLimits.set(userId, userLimit);
++        }
++        if (userLimit.count >= 10) {
++          return res.status(429).json({ error: "Logged-in tier limit reached (10 requests/24h). Please try again tomorrow." });
++        }
++        userLimit.count++;
++      } else {
++        const ip = req.ip || req.socket.remoteAddress || 'unknown';
++        let ipLimit = ipLimits.get(ip);
++        if (!ipLimit || now > ipLimit.resetTime) {
++          ipLimit = { count: 0, resetTime: now + resetInterval };
++          ipLimits.set(ip, ipLimit);
++        }
++        if (ipLimit.count >= 3) {
++          return res.status(429).json({ error: "Free tier limit reached (3 requests/24h). Log in for more." });
++        }
++        ipLimit.count++;
++      }
++      globalLimit.count++;
+ 
+       const prompt = `You are a precise video analyzer and creative writer.

@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "Export": {
+      "title": "Export",
+      "description": "Represents an exported video caption file.",
+      "type": "object",
+      "properties": {
+        "filename": { "type": "string" },
+        "style": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "userId": { "type": "string" }
+      },
+      "required": ["filename", "style", "createdAt", "userId"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Represents a video captioning project.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "duration": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "userId": { "type": "string" },
+        "captions": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      },
+      "required": ["title", "status", "createdAt", "userId"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Represents a user profile.",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "username": { "type": "string" },
+        "phone": { "type": "string" },
+        "language": { "type": "string" },
+        "timezone": { "type": "string" },
+        "twoFactor": { "type": "boolean" }
+      },
+      "required": []
+    }
+  },
+  "firestore": {
+    "exports": {
+      "schema": { "$ref": "#/entities/Export" },
+      "description": "Global collection of all exports."
+    },
+    "projects": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Global collection of all projects."
+    },
+    "users": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Global collection of all users."
+    }
+  }
+}

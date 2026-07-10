@@ -1,0 +1,97 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+:root {
+  --chart-line: #000000;
+  --chart-grid: #e5e7eb;
+  --chart-text: #6b7280;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #e5e7eb;
+  --chart-tooltip-text: #111827;
+}
+
+.dark {
+  --chart-line: #ffffff;
+  --chart-grid: #27272a;
+  --chart-text: #a1a1aa;
+  --chart-tooltip-bg: #18181b;
+  --chart-tooltip-border: #27272a;
+  --chart-tooltip-text: #f4f4f5;
+}
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-stylish: "Space Grotesk", sans-serif;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --animate-drift-right: drift-right 40s linear infinite;
+  --animate-drift-left: drift-left 50s linear infinite;
+  --animate-drift-right-slow: drift-right 60s linear infinite;
+  --animate-drift-left-slow: drift-left 70s linear infinite;
+  --animate-pulse-slow: pulse-slow 8s ease-in-out infinite;
+  
+  --animate-depth-focus: depth-focus 24s ease-in-out infinite;
+  --animate-depth-blur: depth-blur 30s ease-in-out infinite alternate;
+  --animate-depth-float: depth-float 35s ease-in-out infinite alternate-reverse;
+
+  @keyframes drift-right {
+    0% { transform: translateX(-10%); }
+    50% { transform: translateX(20%); }
+    100% { transform: translateX(-10%); }
+  }
+  
+  @keyframes drift-left {
+    0% { transform: translateX(10%); }
+    50% { transform: translateX(-20%); }
+    100% { transform: translateX(10%); }
+  }
+
+  @keyframes pulse-slow {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.6; }
+  }
+  
+  @keyframes depth-focus {
+    0%, 100% { filter: blur(8px); transform: scale(0.9) translateX(-5%); opacity: 0.02; }
+    50% { filter: blur(0px); transform: scale(1.1) translateX(5%); opacity: 0.12; }
+  }
+  
+  @keyframes depth-blur {
+    0% { filter: blur(0px); transform: scale(1.1) translateX(5%); opacity: 0.12; }
+    100% { filter: blur(8px); transform: scale(0.9) translateX(-5%); opacity: 0.02; }
+  }
+  
+  @keyframes depth-float {
+    0%, 100% { filter: blur(3px); transform: scale(1) translateY(-2%); opacity: 0.05; }
+    50% { filter: blur(12px); transform: scale(0.85) translateY(2%); opacity: 0.01; }
+  }
+}
+
+@layer utilities {
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #e4e4e7;
+    border-radius: 0;
+  }
+}
+
+@theme {
+  --animate-shake: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-1px, 0, 0); }
+    20%, 80% { transform: translate3d(2px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+    40%, 60% { transform: translate3d(4px, 0, 0); }
+  }
+}
