@@ -37,7 +37,7 @@ Then, rewrite that base caption into 4 different styles:
 Return the result as a JSON object with the base_caption and the 4 styles.`;
 
   const response = await openai.chat.completions.create({
-    model: "accounts/fireworks/models/llama-v3p1-70b-instruct",
+    model: "accounts/fireworks/models/gpt-oss-120b",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
   });

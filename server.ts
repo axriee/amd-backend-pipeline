@@ -200,7 +200,7 @@ ${base_caption}
 Return ONLY the rewritten text, without quotes or JSON formatting.`;
 
       const response = await openai.chat.completions.create({
-        model: "accounts/fireworks/models/llama-v3p1-70b-instruct",
+        model: "accounts/fireworks/models/gpt-oss-120b",
         messages: [{ role: "user", content: prompt }],
       });
 
