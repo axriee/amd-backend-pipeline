@@ -3,6 +3,8 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import OpenAI from "openai";
 import dotenv from "dotenv";
+import helmet from "helmet";
+import cors from "cors";
 
 dotenv.config();
 
@@ -10,7 +12,14 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  // Safety middleware
+  app.use(helmet({ 
+    contentSecurityPolicy: false // Disabled so Vite/React dev server scripts aren't blocked 
+  }));
+  app.use(cors());
+
+  // Prevent large payload attacks
+  app.use(express.json({ limit: "2mb" }));
 
   // Rate limiting setup
   interface RateLimitInfo { count: number; resetTime: number; }
@@ -107,33 +116,8 @@ async function startServer() {
       }
       globalLimit.count++;
 
-      const prefInstruction = modelPref === 'vision' 
-        ? "Focus heavily on the visual actions and physical context." 
-        : "Focus heavily on precise transcription and spoken meaning.";
-
-      const prompt = `You are a precise video analyzer and creative writer. ${prefInstruction}
-The following is a transcript or visual description of a video:
-"""
-${summary}
-"""
-
-First, summarize it into a concise, 2-3 sentence factual base caption of what happens.
-Then, rewrite that base caption into 4 different styles:
-1. formal: an official, academic, and highly professional corporate tone.
-2. sarcastic: heavy irony, dry wit, and a sarcastic undertone. Act like you are completely unimpressed.
-3. humorous_tech: jokes that only programmers, developers, or IT professionals would understand (e.g., merge conflicts, bugs, stack overflows).
-4. humorous_non_tech: broad, situational comedy, observational humor, or relatable everyday jokes that anyone can understand.
-Return the result as a JSON object with the base_caption and the 4 styles.`;
-
-
-      const response = await openai.chat.completions.create({
-        model: "accounts/fireworks/models/llama-v3p1-70b-instruct",
-        messages: [{ role: "user", content: prompt }],
-        response_format: { type: "json_object" },
-      });
-
-      const jsonStr = response.choices[0]?.message?.content?.trim() || "{}";
-      const result = JSON.parse(jsonStr);
+      const { generateStyles } = await import('./services/styleGeneration.js');
+      const result = await generateStyles(summary, modelPref);
 
       res.json(result);
     } catch (error: any) {
