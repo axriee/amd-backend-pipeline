@@ -47,3 +47,7 @@ Return the result as a JSON object with the base_caption and the 4 styles.`;
 
   return result as CaptionResults;
 }
+
+export async function generateStyledCaptions(transcript: string, modelPref: string = 'transcription'): Promise<CaptionResults> {
+  return generateStyles(transcript, modelPref);
+}

@@ -5,33 +5,25 @@ export async function generateCaptionsFromBackend(
   onStageUpdate: (stage: PipelineStage) => void,
   userId?: string
 ): Promise<CaptionResults> {
-  // Simulate multipart upload latency
   onStageUpdate('upload');
   await new Promise((r) => setTimeout(r, 1500));
 
-  // Simulate transcription step
   onStageUpdate('transcribe');
-  await new Promise((r) => setTimeout(r, 2000));
-  
-  // Simulated transcript matching the SDE3 prompt's scenario
-  const mockTranscript = "The uploaded multimedia asset shows a developer sitting at their desk, typing quickly. They compile their code, and it runs successfully on the first try. They cheer and raise their hands in victory.";
+  const transcribeDelay = new Promise((r) => setTimeout(r, 2000));
 
-  // Call real backend for generation
+  const formData = new FormData();
+  formData.append('file', videoFile);
+  const modelPref = typeof window !== 'undefined' ? localStorage.getItem('modelPreference') || 'audio' : 'audio';
+  formData.append('modelPref', modelPref);
+
   onStageUpdate('base');
-  await new Promise((r) => setTimeout(r, 800));
+  await transcribeDelay;
   onStageUpdate('styles');
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (userId) {
-    headers['Authorization'] = `Bearer ${userId}`;
-  }
-
-  const modelPref = typeof window !== 'undefined' ? localStorage.getItem('modelPreference') || 'audio' : 'audio';
-
-  const response = await fetch('/api/generate-captions', {
+  const response = await fetch('/api/upload-video', {
     method: 'POST',
-    headers,
-    body: JSON.stringify({ summary: mockTranscript, modelPref }),
+    headers: userId ? { Authorization: `Bearer ${userId}` } : undefined,
+    body: formData,
   });
 
   if (!response.ok) {
@@ -40,12 +32,15 @@ export async function generateCaptionsFromBackend(
   }
 
   const data = await response.json();
+  if (!data.captions) {
+    throw new Error('Backend did not return captions');
+  }
   return {
-    base_caption: data.base_caption,
-    formal: data.formal,
-    sarcastic: data.sarcastic,
-    humorous_tech: data.humorous_tech,
-    humorous_non_tech: data.humorous_non_tech,
+    base_caption: data.captions.base_caption,
+    formal: data.captions.formal,
+    sarcastic: data.captions.sarcastic,
+    humorous_tech: data.captions.humorous_tech,
+    humorous_non_tech: data.captions.humorous_non_tech,
   };
 }
 
