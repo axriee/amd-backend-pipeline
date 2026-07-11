@@ -82,7 +82,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
         if (notifs.length > 10) {
           const toDelete = notifs.slice(10);
           toDelete.forEach(n => {
-            deleteDoc(doc(db, 'notifications', n.id)).catch(e => console.error(e));
+            deleteDoc(doc(collection(db, 'notifications'), n.id)).catch(e => console.error(e));
           });
           setNotifications(notifs.slice(0, 10));
         } else {
@@ -181,7 +181,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                           onClick={async () => {
                             const toDelete = Array.from(selectedNotifs);
                             for (const id of toDelete) {
-                              await deleteDoc(doc(db, 'notifications', id)).catch(e => console.error(e));
+                              await deleteDoc(doc(collection(db, 'notifications'), id)).catch(e => console.error(e));
                             }
                             setSelectedNotifs(new Set());
                           }}
@@ -193,7 +193,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                           className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 font-medium"
                           onClick={async () => {
                             for (const n of notifications) {
-                              await deleteDoc(doc(db, 'notifications', n.id)).catch(e => console.error(e));
+                              await deleteDoc(doc(collection(db, 'notifications'), n.id)).catch(e => console.error(e));
                             }
                           }}
                         >
