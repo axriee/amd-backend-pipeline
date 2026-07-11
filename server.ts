@@ -115,11 +115,6 @@ async function startServer() {
     next();
   };
 
-  const openai = new OpenAI({
-    apiKey: process.env.FIREWORKS_API_KEY || "",
-    baseURL: "https://api.fireworks.ai/inference/v1",
-  });
-
   app.get("/api/credits", (req, res) => {
     const now = Date.now();
     const resetInterval = 24 * 60 * 60 * 1000;
@@ -230,6 +225,11 @@ async function startServer() {
       if (!process.env.FIREWORKS_API_KEY) {
         return res.status(500).json({ error: "Fireworks API key is not configured." });
       }
+
+      const openai = new OpenAI({
+        apiKey: process.env.FIREWORKS_API_KEY,
+        baseURL: "https://api.fireworks.ai/inference/v1",
+      });
       
       let styleInstruction = "";
       switch(style) {

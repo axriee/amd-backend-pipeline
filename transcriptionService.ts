@@ -2,17 +2,14 @@ import fs from 'fs';
 import OpenAI from 'openai';
 
 function createTranscriptionClient() {
-  const apiKey = process.env.TRANSCRIPTION_API_KEY || process.env.OPENAI_API_KEY || process.env.FIREWORKS_API_KEY;
+  const apiKey = process.env.TRANSCRIPTION_API_KEY || process.env.OPENAI_API_KEY;
 
   if (!apiKey) {
-    throw new Error('Transcription API key is not configured.');
+    throw new Error('Transcription API key is not configured. Set TRANSCRIPTION_API_KEY or OPENAI_API_KEY for audio transcription.');
   }
-
-  const useFireworks = apiKey === process.env.FIREWORKS_API_KEY;
 
   return new OpenAI({
     apiKey,
-    ...(useFireworks ? { baseURL: 'https://api.fireworks.ai/inference/v1' } : {}),
   });
 }
 
