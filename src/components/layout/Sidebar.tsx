@@ -11,9 +11,11 @@ interface SidebarProps {
   onLogout: () => void;
   onLoginClick?: (msg?: string) => void;
   isGuest?: boolean;
+  isMobileMenuOpen?: boolean;
+  onCloseMenu?: () => void;
 }
 
-export function Sidebar({ currentView, onNavigate, onNewProject, onLogout, onLoginClick, isGuest }: SidebarProps) {
+export function Sidebar({ currentView, onNavigate, onNewProject, onLogout, onLoginClick, isGuest, isMobileMenuOpen, onCloseMenu }: SidebarProps) {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { t } = useLanguage();
 
@@ -25,7 +27,16 @@ export function Sidebar({ currentView, onNavigate, onNewProject, onLogout, onLog
   };
 
   return (
-    <aside className="w-64 bg-zinc-50 dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col h-full shrink-0 transition-colors duration-300">
+    <>
+      {/* Mobile Overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300"
+          onClick={onCloseMenu}
+        />
+      )}
+      
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-zinc-50 dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col h-full shrink-0 transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
       <div className="p-6 flex items-center gap-3">
         <div className="bg-black dark:bg-white p-2 rounded-xl text-white dark:text-black transition-colors">
           <Command className="w-6 h-6" />
@@ -65,9 +76,11 @@ export function Sidebar({ currentView, onNavigate, onNewProject, onLogout, onLog
         </button>
       </div>
 
+    </aside>
+
       {showLogoutModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-xl w-full max-w-sm border border-zinc-200 dark:border-zinc-800">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-xl w-full max-w-sm border border-zinc-200 dark:border-zinc-800 m-4">
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-2">{isGuest ? t("sidebar.signIn") + " / Sign Up" : t("sidebar.confirmLogout")}</h3>
             <p className="text-zinc-500 dark:text-zinc-400 mb-6 text-sm">{isGuest ? t("sidebar.signInMsg") : t("sidebar.logoutMsg")}</p>
             <div className="flex justify-end gap-3">
@@ -86,6 +99,6 @@ export function Sidebar({ currentView, onNavigate, onNewProject, onLogout, onLog
           </div>
         </div>
       )}
-    </aside>
+    </>
   );
 }

@@ -12,9 +12,9 @@ export function SettingsView({ showToast }: { showToast: (msg: string) => void }
   });
   const [modelPreference, setModelPreference] = useState(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('modelPreference') || 'audio';
+      return localStorage.getItem('modelPreference') || 'vision';
     }
-    return 'audio';
+    return 'vision';
   });
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {

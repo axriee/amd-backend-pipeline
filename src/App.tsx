@@ -39,11 +39,12 @@ export default function App() {
   const [userUpdateCounter, setUserUpdateCounter] = useState(0);
   const [recentExports, setRecentExports] = useState<ExportItem[]>([]);
   const [isGuest, setIsGuest] = useState(false);
-  const [projectTitle, setProjectTitle] = useState("New Project");
+  const [projectTitle, setProjectTitle] = useState("");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalMessage, setAuthModalMessage] = useState<string | undefined>();
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { credits, fetchCredits } = useCredits(user);
   const { t } = useLanguage();
 
@@ -58,7 +59,7 @@ export default function App() {
     updateSingleCaption,
     regenerateCaption,
     resetPipeline,
-  } = usePipeline(user, projectTitle);
+  } = usePipeline(user, projectTitle || t("app.newProject"));
 
   const handleGenerate = () => {
     triggerPipeline();
@@ -150,7 +151,7 @@ export default function App() {
         setIsGuest(false);
         setAuthModalMessage(undefined);
         resetPipeline();
-        setProjectTitle(t("app.newProject"));
+        setProjectTitle("");
         setCurrentView('dashboard');
         showToast('Logged out successfully');
         return;
@@ -164,7 +165,7 @@ export default function App() {
       
       setAuthModalMessage(undefined);
       resetPipeline();
-      setProjectTitle(t("app.newProject"));
+      setProjectTitle("");
       setCurrentView('dashboard');
       showToast('Logged out successfully');
     } catch (error) {
@@ -229,12 +230,35 @@ export default function App() {
 
   const handleExport = async () => {
     if (!captions) return;
-    const dataStr = JSON.stringify({ captions }, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
+    const outputPref = localStorage.getItem('defaultOutput') || 'JSON';
+    
+    let dataStr = "";
+    let mimeType = "";
+    let ext = "";
+    
+    if (outputPref === 'TXT') {
+      dataStr = `Base Caption:\n${captions.base_caption}\n\nFormal:\n${captions.formal}\n\nSarcastic:\n${captions.sarcastic}\n\nTech Humor:\n${captions.humorous_tech}\n\nCasual Humor:\n${captions.humorous_non_tech}`;
+      mimeType = 'text/plain';
+      ext = 'txt';
+    } else if (outputPref === 'SRT') {
+      dataStr = `1\n00:00:00,000 --> 00:00:05,000\n${captions.base_caption}\n\n` +
+                `2\n00:00:05,000 --> 00:00:10,000\n${captions.formal}\n\n` +
+                `3\n00:00:10,000 --> 00:00:15,000\n${captions.sarcastic}\n\n` +
+                `4\n00:00:15,000 --> 00:00:20,000\n${captions.humorous_tech}\n\n` +
+                `5\n00:00:20,000 --> 00:00:25,000\n${captions.humorous_non_tech}\n`;
+      mimeType = 'text/plain';
+      ext = 'srt';
+    } else {
+      dataStr = JSON.stringify({ captions }, null, 2);
+      mimeType = 'application/json';
+      ext = 'json';
+    }
+    
+    const blob = new Blob([dataStr], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     
-    const exportFilename = `${projectTitle.replace(/\s+/g, '_')}_export.json`;
+    const exportFilename = `${(projectTitle || t("app.newProject")).replace(/\s+/g, '_')}_export.${ext}`;
     
     link.href = url;
     link.download = exportFilename;
@@ -248,7 +272,7 @@ export default function App() {
       try {
         await addDoc(collection(db, 'exports'), {
           filename: exportFilename,
-          style: 'JSON',
+          style: outputPref,
           userId: user.uid,
           createdAt: serverTimestamp()
         });
@@ -274,6 +298,7 @@ export default function App() {
                 <input
                   type="text"
                   value={projectTitle}
+                  placeholder={t("app.newProject")}
                   onChange={(e) => setProjectTitle(e.target.value)}
                   onBlur={() => setIsEditingTitle(false)}
                   onKeyDown={(e) => {
@@ -288,7 +313,7 @@ export default function App() {
                     className="text-3xl font-display font-semibold text-zinc-900 dark:text-white cursor-pointer hover:text-black dark:hover:text-zinc-200 transition-colors"
                     onClick={() => setIsEditingTitle(true)}
                   >
-                    {projectTitle}
+                    {projectTitle || t("app.newProject")}
                   </h2>
                   <button 
                     onClick={() => setIsEditingTitle(true)}
@@ -306,7 +331,7 @@ export default function App() {
               onGenerate={handleGenerate} 
               onClearFile={resetPipeline} 
               disabled={credits ? credits.max - credits.used <= 0 : false}
-              disabledMessage={t('app.noCreditsLeft') || "You have no credits left for today."}
+              disabledMessage=""
             />
           </div>
         )}
@@ -404,14 +429,20 @@ export default function App() {
     <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 font-sans overflow-hidden transition-colors duration-300">
       <Sidebar isGuest={isGuest} 
         currentView={currentView}
-        onNavigate={setCurrentView}
+        onNavigate={(view) => {
+          setCurrentView(view);
+          setIsMobileMenuOpen(false); // Auto close menu on navigation
+        }}
         onNewProject={() => {
           setCurrentView('dashboard');
           resetPipeline();
-          setProjectTitle(t("app.newProject"));
+          setProjectTitle("");
           setIsEditingTitle(false);
+          setIsMobileMenuOpen(false);
         }}
-        onLogout={handleLogout} onLoginClick={(msg) => { setAuthModalMessage(msg); setShowAuthModal(true); }}
+        onLogout={handleLogout} onLoginClick={(msg) => { setAuthModalMessage(msg); setShowAuthModal(true); setIsMobileMenuOpen(false); }}
+        isMobileMenuOpen={isMobileMenuOpen}
+        onCloseMenu={() => setIsMobileMenuOpen(false)}
       />
       
       <div className="flex-1 flex flex-col overflow-hidden relative">
@@ -428,6 +459,7 @@ export default function App() {
               setActiveProjectId(projectId);
             }
           }}
+          onOpenMenu={() => setIsMobileMenuOpen(true)}
         />
         
         <main className="flex-1 overflow-y-auto p-8 lg:p-12 custom-scrollbar relative">

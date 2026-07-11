@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { UIState, PipelineStage, CaptionResults } from '../types';
 import { generateCaptionsFromBackend, regenerateSingleCaption } from '../services/api';
 import { db } from '../lib/firebase';
-import { collection, addDoc, doc, updateDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, serverTimestamp, getDocs, query, where, runTransaction } from 'firebase/firestore';
 import { saveVideoLocal } from '../lib/videoStorage';
 
 const extractVideoMetadata = (file: File): Promise<{ thumbnail: string, duration: string }> => {
@@ -113,8 +113,29 @@ export function usePipeline(user: any, projectTitle: string) {
       }
     }
 
+    if (user && user.uid) {
+      try {
+        const userRef = doc(db, 'user_credits', user.uid);
+        await runTransaction(db, async (t) => {
+          const docSnap = await t.get(userRef);
+          let currentBalance = 50;
+          if (docSnap.exists()) {
+            currentBalance = docSnap.data().balance;
+          }
+          if (currentBalance < 5) throw new Error("Insufficient credits. Can't generate. You need 5 credits.");
+          t.set(userRef, { balance: currentBalance - 5 }, { merge: true });
+        });
+      } catch(e: any) {
+        console.error('Failed to deduct credits', e);
+        setError(e.message || 'Failed to deduct credits');
+        setUiState('ERROR');
+        return;
+      }
+    }
+
     try {
-      const result = await generateCaptionsFromBackend(videoFile, setCurrentStage, user?.uid);
+      const authToken = user && user.getIdToken ? await user.getIdToken() : undefined;
+      const result = await generateCaptionsFromBackend(videoFile, setCurrentStage, authToken);
       setCaptions(result);
       setUiState('COMPLETE');
       
@@ -145,6 +166,21 @@ export function usePipeline(user: any, projectTitle: string) {
           status: 'Failed'
         });
       }
+
+      // Refund the 5 credits since generation failed
+      if (user && user.uid) {
+        try {
+          const userRef = doc(db, 'user_credits', user.uid);
+          await runTransaction(db, async (t) => {
+            const docSnap = await t.get(userRef);
+            if (docSnap.exists()) {
+              t.set(userRef, { balance: docSnap.data().balance + 5 }, { merge: true });
+            }
+          });
+        } catch(refundErr) {
+          console.error('Failed to refund credits', refundErr);
+        }
+      }
     }
   };
 
@@ -158,7 +194,22 @@ export function usePipeline(user: any, projectTitle: string) {
   const regenerateCaption = async (styleKey: string) => {
     if (!captions || !captions.base_caption) return;
     try {
-      const newText = await regenerateSingleCaption(captions.base_caption, styleKey, user?.uid);
+      const cost = styleKey === 'base_caption' ? 5 : 1;
+      if (user && user.uid) {
+        const userRef = doc(db, 'user_credits', user.uid);
+        await runTransaction(db, async (t) => {
+          const docSnap = await t.get(userRef);
+          let currentBalance = 50;
+          if (docSnap.exists()) {
+            currentBalance = docSnap.data().balance;
+          }
+          if (currentBalance < cost) throw new Error(`Insufficient credits. Can't generate. You need ${cost} credits to regenerate.`);
+          t.set(userRef, { balance: currentBalance - cost }, { merge: true });
+        });
+      }
+
+      const authToken = user && user.getIdToken ? await user.getIdToken() : undefined;
+      const newText = await regenerateSingleCaption(captions.base_caption, styleKey, authToken);
       setCaptions((prev) => {
         if (!prev) return prev;
         return { ...prev, [styleKey]: newText };
@@ -166,6 +217,21 @@ export function usePipeline(user: any, projectTitle: string) {
       // Optionally update project in firestore if needed, but we don't have projectId here without storing it in state
     } catch (err: any) {
       console.error("Failed to regenerate caption", err);
+      // Refund the cost
+      const cost = styleKey === 'base_caption' ? 5 : 1;
+      if (user && user.uid) {
+        try {
+          const userRef = doc(db, 'user_credits', user.uid);
+          await runTransaction(db, async (t) => {
+            const docSnap = await t.get(userRef);
+            if (docSnap.exists()) {
+              t.set(userRef, { balance: docSnap.data().balance + cost }, { merge: true });
+            }
+          });
+        } catch(refundErr) {
+          console.error('Failed to refund credits', refundErr);
+        }
+      }
       // Optional: show a toast or error
     }
   };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../lib/firebase';
-import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 
 export function useCredits(user: any) {
   const [credits, setCredits] = useState({ max: 50, used: 0, resetTime: 0 });
@@ -13,6 +13,16 @@ export function useCredits(user: any) {
           const data = await res.json();
           setCredits(data);
         }
+      } else {
+        // Logged in users: fetch directly from Firestore to avoid backend cache
+        const { getDoc } = await import('firebase/firestore');
+        const userRef = doc(db, 'user_credits', user.uid);
+        const docSnap = await getDoc(userRef);
+        let balance = 50;
+        if (docSnap.exists()) {
+          balance = docSnap.data().balance;
+        }
+        setCredits({ max: 50, used: 50 - balance, balance, resetTime: 0 } as any);
       }
     } catch (e) {
       /* console.warn("Failed to fetch credits", e); */
@@ -23,33 +33,26 @@ export function useCredits(user: any) {
     let unsubscribe: (() => void) | undefined;
 
     if (user && user.uid) {
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      fetchCredits(); // Initial fetch while snapshot connects
       
-      const projectsRef = collection(db, 'projects');
-      const q = query(
-        projectsRef, 
-        where('userId', '==', user.uid)
-      );
-      
-      unsubscribe = onSnapshot(q, (snapshot) => {
-        let countToday = 0;
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          if (data.createdAt) {
-            const date = data.createdAt.toDate();
-            if (date.getTime() >= startOfDay.getTime()) {
-              countToday++;
-            }
-          }
-        });
-        
+      const userRef = doc(db, 'user_credits', user.uid);
+      unsubscribe = onSnapshot(userRef, (docSnap) => {
+        let balance = 50;
+        if (docSnap.exists()) {
+          balance = docSnap.data().balance;
+        }
         setCredits({
           max: 50,
-          used: countToday,
-          resetTime: startOfDay.getTime() + 24 * 60 * 60 * 1000
-        });
-      }, () => {});
+          used: 50 - balance,
+          balance: balance,
+          resetTime: 0
+        } as any);
+      }, (error) => {
+        console.warn("Firestore listener denied. Falling back to polling...", error);
+        // Fallback polling if firestore rules block the frontend
+        const intervalId = setInterval(fetchCredits, 10000);
+        unsubscribe = () => clearInterval(intervalId);
+      });
     } else {
       fetchCredits();
     }

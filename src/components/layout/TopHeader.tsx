@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { Search, Bell, User as UserIcon, X } from 'lucide-react';
+import { Search, Bell, User as UserIcon, X, Menu } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { doc, onSnapshot, collection, query, where, orderBy, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -15,7 +15,7 @@ interface Notification {
   createdAtRaw?: number;
 }
 
-export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginClick, credits, onNotificationClick }: { showToast: (msg: string) => void, user?: User | null, isGuest?: boolean, onProfileClick?: () => void, onLoginClick?: (msg?: string) => void, credits?: any, onNotificationClick?: (projectId?: string) => void }) {
+export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginClick, credits, onNotificationClick, onOpenMenu }: { showToast: (msg: string) => void, user?: User | null, isGuest?: boolean, onProfileClick?: () => void, onLoginClick?: (msg?: string) => void, credits?: any, onNotificationClick?: (projectId?: string) => void, onOpenMenu?: () => void }) {
   const { t } = useLanguage();
   const [photoURL, setPhotoURL] = useState<string | null>(user?.photoURL || null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -113,8 +113,17 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
-    <header className="h-20 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-8 bg-zinc-50 dark:bg-zinc-950 shrink-0 transition-colors duration-300">
-      <div className="relative w-96" ref={searchDropdownRef}>
+    <header className="h-20 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-4 md:px-8 bg-zinc-50 dark:bg-zinc-950 shrink-0 transition-colors duration-300 gap-4">
+      <div className="flex items-center gap-2 md:gap-4 flex-1">
+        <button 
+          onClick={onOpenMenu}
+          className="md:hidden p-2 -ml-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors shrink-0"
+          aria-label="Open menu"
+        >
+          <Menu className="w-6 h-6" />
+        </button>
+
+        <div className="relative w-full max-w-sm" ref={searchDropdownRef}>
         <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
         <input 
           type="text" 
@@ -157,6 +166,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
             </div>
           </div>
         )}
+      </div>
       </div>
       
       <div className="flex items-center gap-6">

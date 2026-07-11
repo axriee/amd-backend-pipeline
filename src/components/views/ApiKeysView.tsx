@@ -14,9 +14,9 @@ export function ApiKeysView({ showToast }: { showToast: (msg: string) => void })
         <div className="w-16 h-16 bg-zinc-200 dark:bg-zinc-800 rounded-full flex items-center justify-center mb-6">
           <Lock className="w-8 h-8 text-zinc-500 dark:text-zinc-400" />
         </div>
-        <h3 className="text-xl font-semibold text-zinc-900 dark:text-white mb-2">Feature Locked</h3>
+        <h3 className="text-xl font-semibold text-zinc-900 dark:text-white mb-2">{t('apikeys.featureLockedTitle') || 'Feature Locked'}</h3>
         <p className="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
-          The ability to add custom API keys for external providers is currently under development. This feature will be available in a future update.
+          {t('apikeys.featureLockedDesc') || 'The ability to add custom API keys for external providers is currently under development. This feature will be available in a future update.'}
         </p>
       </div>
     </div>

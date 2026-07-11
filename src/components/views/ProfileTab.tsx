@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User as UserIcon, Mail, Phone, Globe, Clock, Save, Camera, ChevronDown, Search } from 'lucide-react';
 import { User, updateProfile } from 'firebase/auth';
-import { db } from '../../lib/firebase';
+import { db, auth } from '../../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { COUNTRIES } from '../../lib/countries';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -158,7 +158,8 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
     setIsSaving(true);
     
     try {
-      await updateProfile(user, {
+      if (!auth.currentUser) throw new Error("Not authenticated");
+      await updateProfile(auth.currentUser, {
         displayName: `${firstName} ${lastName}`.trim(),
       });
       
@@ -184,9 +185,9 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
       setSaved(true);
       showToast(t('profile.updateProfileMsg'));
       setTimeout(() => setSaved(false), 3000);
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      showToast(t('profile.updateFailMsg'));
+      showToast(t('profile.updateFailMsg') + (error.message ? `: ${error.message}` : ''));
     } finally {
       setIsSaving(false);
     }
@@ -215,8 +216,8 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 max-w-sm w-full shadow-xl border border-zinc-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-200">
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-white mb-2">{t("profile.changeSystemLang")}</h3>
-            <p className="text-zinc-600 dark:text-zinc-400 text-sm mb-6">
-              You selected {languageNameMap[language] || language}. Do you want to change the whole system language into {languageNameMap[language] || language}?
+            <p className="text-zinc-600 dark:text-zinc-300 mb-6">
+              {t('profile.changeLangConfirm').replace(/{lang}/g, languageNameMap[language] || language)}
             </p>
             <div className="flex justify-end gap-3">
               <button 

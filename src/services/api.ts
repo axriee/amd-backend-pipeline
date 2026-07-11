@@ -3,7 +3,7 @@ import { PipelineStage, CaptionResults } from '../types';
 export async function generateCaptionsFromBackend(
   videoFile: File,
   onStageUpdate: (stage: PipelineStage) => void,
-  userId?: string
+  authToken?: string
 ): Promise<CaptionResults> {
   onStageUpdate('upload');
   await new Promise((r) => setTimeout(r, 1500));
@@ -13,7 +13,7 @@ export async function generateCaptionsFromBackend(
 
   const formData = new FormData();
   formData.append('file', videoFile);
-  const modelPref = typeof window !== 'undefined' ? localStorage.getItem('modelPreference') || 'audio' : 'audio';
+  const modelPref = typeof window !== 'undefined' ? localStorage.getItem('modelPreference') || 'vision' : 'vision';
   formData.append('modelPref', modelPref);
 
   onStageUpdate('base');
@@ -22,7 +22,7 @@ export async function generateCaptionsFromBackend(
 
   const response = await fetch('/api/upload-video', {
     method: 'POST',
-    headers: userId ? { Authorization: `Bearer ${userId}` } : undefined,
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
     body: formData,
   });
 
@@ -47,11 +47,11 @@ export async function generateCaptionsFromBackend(
 export async function regenerateSingleCaption(
   baseCaption: string,
   style: string,
-  userId?: string
+  authToken?: string
 ): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (userId) {
-    headers['Authorization'] = `Bearer ${userId}`;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
 
   const response = await fetch('/api/regenerate-caption', {

@@ -43,7 +43,7 @@ export function VideoUpload({ onValidFile, stagedFile, onGenerate, onClearFile, 
 
     const video = document.createElement('video');
     video.preload = 'metadata';
-    
+
     video.onloadedmetadata = () => {
       window.URL.revokeObjectURL(video.src);
       if (video.duration > 120) {
@@ -103,8 +103,8 @@ export function VideoUpload({ onValidFile, stagedFile, onGenerate, onClearFile, 
             disabled={disabled}
             className={cn(
               "font-medium px-8 py-3.5 rounded-full transition-colors shadow-lg tracking-wide",
-              disabled 
-                ? "bg-zinc-300 dark:bg-zinc-700 text-zinc-500 cursor-not-allowed shadow-none" 
+              disabled
+                ? "bg-zinc-300 dark:bg-zinc-700 text-zinc-500 cursor-not-allowed shadow-none"
                 : "bg-black dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-black shadow-black/10"
             )}
           >
@@ -140,7 +140,7 @@ export function VideoUpload({ onValidFile, stagedFile, onGenerate, onClearFile, 
         </div>
         <p className="text-xl font-display font-semibold text-zinc-900 dark:text-white mb-2">Drag and drop video files</p>
         <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-8 font-serif italic">MP4, MOV, or WEBM (Max 50MB)</p>
-        
+
         <button className="px-8 py-3 rounded-full bg-black dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors text-sm font-medium shadow-sm" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
           Browse Files
         </button>

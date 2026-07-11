@@ -18,9 +18,12 @@ export async function generateStyles(transcript: string, modelPref: string = 'tr
     baseURL: "https://api.fireworks.ai/inference/v1",
   });
 
-  const prefInstruction = modelPref === 'vision' 
-    ? "Focus heavily on the visual actions and physical context." 
-    : "Focus heavily on precise transcription and spoken meaning.";
+  let prefInstruction = "Focus heavily on precise transcription and spoken meaning.";
+  if (modelPref === 'vision') {
+    prefInstruction = "Focus heavily on the visual actions and physical context.";
+  } else if (modelPref === 'hybrid') {
+    prefInstruction = "Balance both audio transcription and visual context equally.";
+  }
 
   const prompt = `You are a precise video analyzer and creative writer. ${prefInstruction}
 The following is a transcript or visual description of a video:

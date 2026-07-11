@@ -127,7 +127,8 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
       return;
     }
     try {
-      await deleteUser(user);
+      if (!auth.currentUser) throw new Error("Not authenticated");
+      await deleteUser(auth.currentUser);
       showToast('Account successfully deleted');
       // The auth state change listener in App.tsx will redirect to login page automatically.
     } catch (error: any) {
@@ -204,9 +205,11 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
     try {
       if (hasPassword) {
         const credential = EmailAuthProvider.credential(user.email, currentPassword);
-        await reauthenticateWithCredential(user, credential);
+        if (!auth.currentUser) throw new Error("Not authenticated");
+        await reauthenticateWithCredential(auth.currentUser, credential);
       }
-      await updatePassword(user, newPassword);
+      if (!auth.currentUser) throw new Error("Not authenticated");
+      await updatePassword(auth.currentUser, newPassword);
       
       // Add notification
       await addDoc(collection(db, 'notifications'), {
