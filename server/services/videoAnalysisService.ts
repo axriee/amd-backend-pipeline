@@ -86,8 +86,9 @@ export async function analyzeVideoContent(videoPath: string): Promise<string> {
     console.log("Fireworks vision analysis complete.");
     return description;
 
-  } catch (err: any) {
-    throw new Error(`Failed to process video with Fireworks Vision: ${err.message}`);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    throw new Error(`Failed to process video with Fireworks Vision: ${message}`, { cause: err });
   } finally {
     // Cleanup the extracted frames directory to save disk space
     if (fs.existsSync(framesDir)) {

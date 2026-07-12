@@ -12,11 +12,11 @@ import { collection, addDoc, query, where, onSnapshot, serverTimestamp } from 'f
 import { auth } from './lib/firebase';
 import { onAuthStateChanged, User, signOut } from 'firebase/auth';
 
-import { LibraryView } from './components/views/LibraryView';
-import { SettingsView } from './components/views/SettingsView';
-import { ApiKeysView } from './components/views/ApiKeysView';
-import { HelpView } from './components/views/HelpView';
-import { ProfileView } from './components/views/ProfileView';
+const LibraryView = React.lazy(() => import('./components/views/LibraryView').then(m => ({ default: m.LibraryView })));
+const SettingsView = React.lazy(() => import('./components/views/SettingsView').then(m => ({ default: m.SettingsView })));
+const ApiKeysView = React.lazy(() => import('./components/views/ApiKeysView').then(m => ({ default: m.ApiKeysView })));
+const HelpView = React.lazy(() => import('./components/views/HelpView').then(m => ({ default: m.HelpView })));
+const ProfileView = React.lazy(() => import('./components/views/ProfileView').then(m => ({ default: m.ProfileView })));
 import { useLanguage } from './contexts/LanguageContext';
 import { useCredits } from './hooks/useCredits';
 
@@ -36,7 +36,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [userUpdateCounter, setUserUpdateCounter] = useState(0);
+  const [, setUserUpdateCounter] = useState(0);
   const [recentExports, setRecentExports] = useState<ExportItem[]>([]);
   const [isGuest, setIsGuest] = useState(false);
   const [projectTitle, setProjectTitle] = useState("");
@@ -232,33 +232,37 @@ export default function App() {
     if (!captions) return;
     const outputPref = localStorage.getItem('defaultOutput') || 'JSON';
     
-    let dataStr = "";
-    let mimeType = "";
-    let ext = "";
+    let exportData: { content: string; mimeType: string; extension: string };
     
     if (outputPref === 'TXT') {
-      dataStr = `Base Caption:\n${captions.base_caption}\n\nFormal:\n${captions.formal}\n\nSarcastic:\n${captions.sarcastic}\n\nTech Humor:\n${captions.humorous_tech}\n\nCasual Humor:\n${captions.humorous_non_tech}`;
-      mimeType = 'text/plain';
-      ext = 'txt';
+      exportData = {
+        content: `Base Caption:\n${captions.base_caption}\n\nFormal:\n${captions.formal}\n\nSarcastic:\n${captions.sarcastic}\n\nTech Humor:\n${captions.humorous_tech}\n\nCasual Humor:\n${captions.humorous_non_tech}`,
+        mimeType: 'text/plain',
+        extension: 'txt',
+      };
     } else if (outputPref === 'SRT') {
-      dataStr = `1\n00:00:00,000 --> 00:00:05,000\n${captions.base_caption}\n\n` +
-                `2\n00:00:05,000 --> 00:00:10,000\n${captions.formal}\n\n` +
-                `3\n00:00:10,000 --> 00:00:15,000\n${captions.sarcastic}\n\n` +
-                `4\n00:00:15,000 --> 00:00:20,000\n${captions.humorous_tech}\n\n` +
-                `5\n00:00:20,000 --> 00:00:25,000\n${captions.humorous_non_tech}\n`;
-      mimeType = 'text/plain';
-      ext = 'srt';
+      exportData = {
+        content: `1\n00:00:00,000 --> 00:00:05,000\n${captions.base_caption}\n\n` +
+          `2\n00:00:05,000 --> 00:00:10,000\n${captions.formal}\n\n` +
+          `3\n00:00:10,000 --> 00:00:15,000\n${captions.sarcastic}\n\n` +
+          `4\n00:00:15,000 --> 00:00:20,000\n${captions.humorous_tech}\n\n` +
+          `5\n00:00:20,000 --> 00:00:25,000\n${captions.humorous_non_tech}\n`,
+        mimeType: 'text/plain',
+        extension: 'srt',
+      };
     } else {
-      dataStr = JSON.stringify({ captions }, null, 2);
-      mimeType = 'application/json';
-      ext = 'json';
+      exportData = {
+        content: JSON.stringify({ captions }, null, 2),
+        mimeType: 'application/json',
+        extension: 'json',
+      };
     }
     
-    const blob = new Blob([dataStr], { type: mimeType });
+    const blob = new Blob([exportData.content], { type: exportData.mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     
-    const exportFilename = `${(projectTitle || t("app.newProject")).replace(/\s+/g, '_')}_export.${ext}`;
+    const exportFilename = `${(projectTitle || t("app.newProject")).replace(/\s+/g, '_')}_export.${exportData.extension}`;
     
     link.href = url;
     link.download = exportFilename;
@@ -463,7 +467,9 @@ export default function App() {
         />
         
         <main className="flex-1 overflow-y-auto p-8 lg:p-12 custom-scrollbar relative">
-          {renderContent()}
+          <React.Suspense fallback={<div className="flex-1 flex items-center justify-center p-12 w-full h-full"><div className="w-8 h-8 border-4 border-zinc-900 dark:border-white border-t-transparent rounded-full animate-spin"></div></div>}>
+            {renderContent()}
+          </React.Suspense>
         </main>
 
         {/* Toast Notification */}

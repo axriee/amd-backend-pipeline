@@ -40,7 +40,9 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
           if (docSnap.exists()) {
             setTwoFactor(docSnap.data().twoFactor || false);
           }
-        } catch (e) {}
+        } catch (error) {
+          console.error('Failed to load account security settings', error);
+        }
       };
       fetchSecurity();
     }

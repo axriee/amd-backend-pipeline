@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: caption-studio-dev
+    ports:
+      - "3000:3000"
+      # Expose Vite's HMR (Hot Module Replacement) port
+      - "24678:24678"
+    volumes:
+      # Mount the current directory to /app in the container
+      # This allows live-reloading to work!
+      - .:/app
+      # Create an isolated volume for node_modules
+      # This prevents Windows/Mac specific modules from conflicting with Linux Docker modules
+      - node_modules:/app/node_modules
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=development
+
+volumes:
+  node_modules:

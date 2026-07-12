@@ -19,7 +19,21 @@ interface AuthenticatedRequest extends Request {
   userId?: string | null;
 }
 
-async function startServer() {
+interface ServerOptions {
+  enableVite?: boolean;
+  listen?: boolean;
+}
+
+let initialized = false;
+
+export async function startServer({
+  enableVite = process.env.NODE_ENV !== "production",
+  listen = true,
+}: ServerOptions = {}) {
+  if (initialized) {
+    return app;
+  }
+  initialized = true;
   const PORT = 3000;
   
   // Use the OS temporary directory so it works on Google Cloud Run and Serverless environments!
@@ -55,10 +69,51 @@ async function startServer() {
     contentSecurityPolicy: false, // Disabled so Vite/React dev server scripts aren't blocked 
     crossOriginOpenerPolicy: false // Disabled so Firebase Google Auth popups can communicate with the app
   }));
-  app.use(cors());
+  
+  // Strict CORS Whitelist
+  const allowedOrigins = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "https://caption-studio-2a68b.web.app",
+    "https://caption-studio-2a68b.firebaseapp.com"
+  ];
+
+  if (process.env.ALLOWED_ORIGINS) {
+    allowedOrigins.push(...process.env.ALLOWED_ORIGINS.split(",").map(o => o.trim()));
+  }
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, or same-origin)
+      if (!origin) return callback(null, true);
+      
+      if (allowedOrigins.indexOf(origin) !== -1) {
+        callback(null, true);
+      } else {
+        console.warn(`Blocked by CORS: ${origin}`);
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true
+  }));
 
   // Prevent large payload attacks
   app.use(express.json({ limit: "2mb" }));
+
+  // Real-time Request Logging Middleware
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on("finish", () => {
+      const duration = Date.now() - start;
+      const statusColor = res.statusCode >= 500 ? "\x1b[31m" : res.statusCode >= 400 ? "\x1b[33m" : "\x1b[32m";
+      const resetColor = "\x1b[0m";
+      // Ignore noisy Vite HMR and asset requests
+      if (!req.originalUrl.includes("/@") && !req.originalUrl.includes("/node_modules")) {
+        console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${req.originalUrl} - ${statusColor}${res.statusCode}${resetColor} (${duration}ms)`);
+      }
+    });
+    next();
+  });
 
   // Rate limiting setup (Anti-spam)
   interface RateLimitInfo { count: number; resetTime: number; }
@@ -67,8 +122,6 @@ async function startServer() {
   
   // In-memory persistent credits for guests (until server restarts)
   const ipCredits = new Map<string, number>();
-
-
 
   const rateLimiter = (req: AuthenticatedRequest, res: Response, next: express.NextFunction) => {
     const now = Date.now();
@@ -96,7 +149,6 @@ async function startServer() {
     }
 
     ipLimit.count++;
-
     globalLimit.count++;
     next();
   };
@@ -157,7 +209,7 @@ async function startServer() {
   });
 
   // API Route to generate styled captions
-  app.post("/api/generate-captions", async (req, res) => {
+  app.post("/api/generate-captions", authenticateUser, rateLimiter, async (req, res) => {
     try {
       const { summary, modelPref } = req.body;
 
@@ -215,115 +267,60 @@ async function startServer() {
       // ------------------------------------
 
       // Deduct 5 credits for generation (Backend only tracks guests now)
-      const hasCredits = await deductCredits(req as AuthenticatedRequest, 5);
+      const hasCredits = await deductCredits(req, 5);
       if (!hasCredits) {
-        if (fs.existsSync(tempVideoPath)) fs.unlinkSync(tempVideoPath);
-        const errorMsg = req.userId 
-          ? "Insufficient credits. Can't generate. You need 5 credits." 
-          : "You have used your free guest generations. Please sign in to get 50 more credits!";
-        return res.status(402).json({ error: errorMsg });
+        fs.unlinkSync(tempVideoPath);
+        return res.status(402).json({ error: "Insufficient credits to process video. Guests are limited to 25 credits. Please sign in." });
       }
 
       try {
-        const modelPref = typeof req.body?.modelPref === "string" ? req.body.modelPref : "transcription";
-
-        console.log(`Pipeline executing: Analyzing video content with Gemini ${tempVideoPath}...`);
-        const transcript = await analyzeVideoContent(tempVideoPath);
-
-        console.log("Pipeline executing: Generating multi-tone captions via AI...");
-        const captions = await generateStyledCaptions(transcript, modelPref);
-
-        return res.status(200).json({
-          status: "success",
-          captions,
-        });
-      } catch (pipelineError: any) {
-        console.error("Pipeline processing failure:", pipelineError);
-
-        return res.status(500).json({
-          error: "Failed to process video captions processing matrix.",
-          details: pipelineError.message || "Internal engine failure"
-        });
-      } finally {
+        const result = await analyzeVideoContent(tempVideoPath);
+        
+        // Clean up immediately after successful analysis
         if (fs.existsSync(tempVideoPath)) {
           fs.unlinkSync(tempVideoPath);
-          console.log(`Disk Cleaned: Deleted temporary video file at ${tempVideoPath}`);
         }
+
+        res.json(result);
+      } catch (error: any) {
+        console.error("Pipeline Error:", error);
+        
+        // Clean up on error
+        if (fs.existsSync(tempVideoPath)) {
+          fs.unlinkSync(tempVideoPath);
+        }
+        
+        res.status(500).json({ 
+          error: error.message || "Failed to analyze video." 
+        });
       }
     });
   });
 
-  // API Route to regenerate a single styled caption
-  app.post("/api/regenerate-caption", authenticateUser, async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const { base_caption, style } = req.body;
-      if (!base_caption || !style) {
-        return res.status(400).json({ error: "Missing base_caption or style." });
-      }
-      if (!process.env.FIREWORKS_API_KEY) {
-        return res.status(500).json({ error: "Fireworks API key is not configured." });
-      }
-
-      const cost = style === 'base_caption' ? 5 : 1;
-      const hasCredits = await deductCredits(req, cost);
-      if (!hasCredits) {
-        const errorMsg = req.userId 
-          ? `Insufficient credits. Can't generate. You need ${cost} credits to regenerate.` 
-          : "You have run out of free guest credits. Please sign in to get 50 more credits!";
-        return res.status(402).json({ error: errorMsg });
-      }
-      
-      let styleInstruction = "";
-      switch(style) {
-        case 'formal': styleInstruction = "an official, academic, and highly professional corporate tone."; break;
-        case 'sarcastic': styleInstruction = "heavy irony, dry wit, and a sarcastic undertone. Act like you are completely unimpressed."; break;
-        case 'humorous_tech': styleInstruction = "jokes that only programmers, developers, or IT professionals would understand."; break;
-        case 'humorous_non_tech': styleInstruction = "broad, situational comedy, observational humor, or relatable everyday jokes."; break;
-        default: styleInstruction = "a creative and engaging tone."; break;
-      }
-
-      const prompt = `You are a precise video analyzer and creative writer.
-Rewrite the following base caption into this specific style: ${styleInstruction}
-
-Base caption:
-"""
-${base_caption}
-"""
-
-Return ONLY the rewritten text, without quotes or JSON formatting.`;
-
-      const response = await openai.chat.completions.create({
-        model: "accounts/fireworks/models/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-      });
-
-      const resultText = response.choices[0]?.message?.content?.trim() || "";
-      res.json({ caption: resultText });
-    } catch (error: any) {
-      console.error("Error regenerating caption:", error);
-      res.status(500).json({ error: error.message || "Failed to regenerate caption." });
-    }
-  });
-
-  // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  // Start Vite in dev mode
+  if (enableVite) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    // Production static serving
+    app.use(express.static(path.join(__dirname, "../dist")));
     app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      res.sendFile(path.join(__dirname, "../dist/index.html"));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
+  if (listen) {
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running at http://localhost:${PORT}`);
+    });
+  }
+
+  return app;
 }
 
-startServer();
-export default app;
+if (require.main === module) {
+  startServer().catch(console.error);
+}

@@ -1,64 +1,96 @@
 # Caption Studio
 
-Caption Studio is a modern, full-stack React web application designed to automatically generate high-quality video captions in multiple styles using advanced AI. The application provides a streamlined workspace for creators to upload video summaries, process them, and receive distinct caption variations suitable for different audiences and platforms.
+Caption Studio is an AI-powered platform for generating customized, stylized captions from video uploads. It leverages cutting-edge Vision-to-Text and Audio-to-Text models (via Fireworks AI) to transcribe content and dynamically rewrite it into various professional and humorous styles.
 
-## Core Features
+## Architecture
 
-- **Automated Caption Generation**: Process video inputs or summaries to generate four distinct caption styles (e.g., Professional, Engaging, Humorous, Concise).
-- **Project Library**: Automatically save and manage past generated captions and exported files within your personal library.
-- **Account Management**: Comprehensive user authentication using Firebase, with support for usage metrics, real-time credit tracking, and detailed activity logs.
-- **Data Export**: Export generated captions in structured formats like JSON for easy integration with video editing workflows.
-- **Internationalization**: Fully localized interface supporting multiple languages.
-- **Theme Support**: Seamless light and dark mode integration.
-- **Customizable Settings**: Adjust AI model preferences, default file output formats, and audio-to-text processing priorities.
+The application is built on a modern, decoupled architecture using **Vite + React** for the frontend, and an **Express** server for backend AI orchestration.
 
-## Application Structure
+```mermaid
+graph TD;
+    Client[React Frontend] -->|API Requests| Express[Express Server];
+    Express -->|Upload Processing| Multer[Multer Temp Storage];
+    Express -->|Video/Audio Analytics| AI[Fireworks AI LLaVA & Whisper];
+    Express -->|Style Generation| LLM[Fireworks AI Llama-3 120B];
+    Client -->|Auth & DB| Firebase[Firebase Services];
+```
 
-The interface is divided into several main views, accessible via the persistent sidebar navigation:
-- **Dashboard**: The primary workspace for uploading new videos and reviewing generated captions.
-- **Library**: An organized view of past exports and projects.
-- **Settings**: Configuration options for the AI pipeline and application behavior.
-- **API Keys**: Secure management of third-party integration credentials.
-- **Profile**: Account management, security settings (password, 2FA), and detailed usage metrics history.
+### Tech Stack
+- **Frontend**: React 18, Vite, TailwindCSS, TypeScript
+- **Backend**: Node.js, Express, Multer
+- **Database & Auth**: Firebase (Firestore, Auth, Storage)
+- **AI Engine**: Fireworks AI (Llama-3, Whisper, LLaVA)
 
-## How to Use
+## Project Structure
 
-### 1. Getting Started
-To begin using Caption Studio, launch the application and create an account or sign in. If you are exploring the app as a guest, some features such as saving to the library and exporting may require authentication.
+The project has been restructured for production-readiness, strictly separating frontend and backend logic.
 
-### 2. Creating a New Project
-- Navigate to the **Dashboard** via the sidebar.
-- Click the "New Project" button to reset the workspace.
-- Upload a video file or provide the required media input in the upload zone.
-- Click "Generate Captions" to initiate the AI processing pipeline.
+```text
+Caption-Studio/
+├── src/                # Frontend React application
+│   ├── components/     # UI Components (Auth, Views, Video)
+│   ├── contexts/       # React Contexts (Language, Theme)
+│   ├── hooks/          # Custom React Hooks
+│   ├── lib/            # Frontend Utilities (Firebase config)
+│   └── main.tsx        # React Entry Point
+├── server/             # Backend Express Application
+│   ├── index.ts        # Express Server Entry Point
+│   └── services/       # AI Analysis & Prompt Generation Logic
+├── archive/scripts/    # Archived migration and utility scripts
+├── dist/               # Production build output
+├── package.json        # NPM Dependencies & Scripts
+└── .env                # Environment variables
+```
 
-### 3. Reviewing and Editing Captions
-- Once the pipeline completes, the application will display four distinct stylistic variations of captions.
-- You can regenerate the captions if you require different variations.
-- Select the preferred style and use the provided tools to make manual edits if necessary.
+## Getting Started
 
-### 4. Exporting Data
-- Scroll to the bottom of the completed project workspace to find the export options.
-- Click "Export JSON" to download the finalized captions to your local device.
-- All exported files will be securely logged in your account history and accessible via the **Library** tab.
+### Prerequisites
+- Node.js (v18+)
+- Firebase Project (Auth, Firestore, Storage)
+- Fireworks AI API Key
 
-### 5. Managing Your Account
-- Access the **Profile** view to monitor your daily AI credit usage limits.
-- Navigate to the **History** tab within your profile to view a comprehensive timeline of your generations, uploads, and exports.
-- Use the **Settings** menu to adjust your preferred default output formats and localization preferences.
+### Installation
 
-## Technical Stack
+1. **Clone the repository and install dependencies**
+   ```bash
+   npm install
+   ```
 
-- **Frontend**: React, TypeScript, Tailwind CSS, Vite
-- **Backend & Database**: Express, Firebase (Authentication, Firestore)
-- **AI Processing**: Google Gemini API integration for natural language generation
+2. **Configure Environment Variables**
+   Create a `.env` file in the root directory and add your credentials:
+   ```env
+   FIREWORKS_API_KEY=your_fireworks_key_here
+   VITE_FIREBASE_API_KEY=your_firebase_api_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=your_project_id
+   VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
+   VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+   VITE_FIREBASE_APP_ID=your_app_id
+   ```
 
-## Collaborative Development
+3. **Run the Development Server**
+   ```bash
+   npm run dev
+   ```
+   *This command spins up the Express server and Vite middleware simultaneously on port 3000.*
 
-If you are working on a collaborative GitHub repository owned by another user:
-1. Ensure the repository owner has granted you "Write" or "Maintain" access to the repository.
-2. Clone the repository to your local machine using standard Git commands.
-3. Create a feature branch for your changes.
-4. Commit your changes locally.
-5. Push your feature branch to the remote repository.
-6. Open a Pull Request (PR) for the repository owner to review and merge your contributions.
+### Building for Production
+
+To create a production build, run:
+```bash
+npm run build
+```
+This compiles the React frontend into the `dist/` directory and bundles the backend server into `dist/server.cjs`.
+
+To start the production server:
+```bash
+npm start
+```
+
+## Security & Rules
+
+- **API Keys**: User-provided API keys are validated but not permanently stored unless explicitly requested by the user.
+- **Firebase Rules**: Ensure `firestore.rules` is deployed to lock down read/write access so users can only access their own credits, history, and profile data.
+
+## Localization
+The platform natively supports 10 languages, driven by a `LanguageContext` provider and dynamic fallback mechanisms. When adding new text to the UI, always implement translation keys via the `t('key')` function rather than hardcoding strings.

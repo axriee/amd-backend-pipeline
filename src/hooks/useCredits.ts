@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../lib/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+
+let pendingCreditsRequest: Promise<any> | null = null;
 
 export function useCredits(user: any) {
   const [credits, setCredits] = useState({ max: 50, used: 0, resetTime: 0 });
@@ -8,14 +10,17 @@ export function useCredits(user: any) {
   const fetchCredits = useCallback(async () => {
     try {
       if (!user || !user.uid) {
-        const res = await fetch('/api/credits');
-        if (res.ok) {
-          const data = await res.json();
+        if (!pendingCreditsRequest) {
+          pendingCreditsRequest = fetch('/api/credits')
+            .then(res => res.ok ? res.json() : null)
+            .finally(() => { pendingCreditsRequest = null; });
+        }
+        const data = await pendingCreditsRequest;
+        if (data) {
           setCredits(data);
         }
       } else {
         // Logged in users: fetch directly from Firestore to avoid backend cache
-        const { getDoc } = await import('firebase/firestore');
         const userRef = doc(db, 'user_credits', user.uid);
         const docSnap = await getDoc(userRef);
         let balance = 50;
@@ -33,8 +38,6 @@ export function useCredits(user: any) {
     let unsubscribe: (() => void) | undefined;
 
     if (user && user.uid) {
-      fetchCredits(); // Initial fetch while snapshot connects
-      
       const userRef = doc(db, 'user_credits', user.uid);
       unsubscribe = onSnapshot(userRef, (docSnap) => {
         let balance = 50;

@@ -21,6 +21,15 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
   const [language, setLanguage] = useState('en-US');
   const [initialLanguage, setInitialLanguage] = useState('en-US');
   const [timezone, setTimezone] = useState('UTC');
+  const [initialProfile, setInitialProfile] = useState({
+    firstName: '',
+    lastName: '',
+    username: '',
+    phoneCode: '+1',
+    phone: '',
+    language: 'en-US',
+    timezone: 'UTC'
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [photoURL, setPhotoURL] = useState(user?.photoURL || '');
@@ -65,6 +74,9 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
         try {
           const docRef = doc(db, 'users', user.uid);
           const docSnap = await getDoc(docRef);
+          let initPhoneCode = '+1';
+          let initPhone = '';
+          
           if (docSnap.exists()) {
             const data = docSnap.data();
             setUsername(data.username || '');
@@ -72,17 +84,19 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
               setPhotoURL(data.photoURL);
             }
             if (data.phone) {
-               const parts = data.phone.split(' ');
-               if (parts.length > 1) {
-                 setPhoneCode(parts[0]);
-                 // Try to find the matching country code for the flag
-                 const matchedCountry = COUNTRIES.find(c => c.dial_code === parts[0]);
+               const phoneParts = data.phone.split(' ');
+               if (phoneParts.length > 1) {
+                 setPhoneCode(phoneParts[0]);
+                 initPhoneCode = phoneParts[0];
+                 const matchedCountry = COUNTRIES.find(c => c.dial_code === phoneParts[0]);
                  if (matchedCountry) {
                    setSelectedCountryCode(matchedCountry.code);
                  }
-                 setPhone(parts.slice(1).join(' '));
+                 setPhone(phoneParts.slice(1).join(' '));
+                 initPhone = phoneParts.slice(1).join(' ');
                } else {
                  setPhone(data.phone);
+                 initPhone = data.phone;
                }
             }
             if (data.language) {
@@ -90,6 +104,26 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
               setInitialLanguage(data.language);
             }
             if (data.timezone) setTimezone(data.timezone);
+            
+            setInitialProfile({
+              firstName: parts[0] || '',
+              lastName: parts.slice(1).join(' ') || '',
+              username: data.username || '',
+              phoneCode: initPhoneCode,
+              phone: initPhone,
+              language: data.language || 'en-US',
+              timezone: data.timezone || 'UTC'
+            });
+          } else {
+            setInitialProfile({
+              firstName: parts[0] || '',
+              lastName: parts.slice(1).join(' ') || '',
+              username: '',
+              phoneCode: '+1',
+              phone: '',
+              language: 'en-US',
+              timezone: 'UTC'
+            });
           }
         } catch (e) {
           console.error(e);
@@ -141,9 +175,20 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
     }
   };
 
+  const hasChanges = 
+    firstName !== initialProfile.firstName ||
+    lastName !== initialProfile.lastName ||
+    username !== initialProfile.username ||
+    phoneCode !== initialProfile.phoneCode ||
+    phone !== initialProfile.phone ||
+    language !== initialProfile.language ||
+    timezone !== initialProfile.timezone;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    
+    if (!hasChanges) return;
     
     if (language !== initialLanguage) {
       setShowLanguageModal(true);
@@ -179,6 +224,15 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
       }
       
       setInitialLanguage(language);
+      setInitialProfile({
+        firstName,
+        lastName,
+        username,
+        phoneCode,
+        phone,
+        language,
+        timezone
+      });
       
       if (onProfileUpdate) onProfileUpdate();
       
@@ -297,9 +351,9 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
             <div className="flex flex-col items-center gap-3">
               <div className="w-32 h-32 rounded-full bg-zinc-100 dark:bg-zinc-800 border-4 border-white dark:border-zinc-900 shadow-lg flex items-center justify-center relative group overflow-hidden transition-colors">
                 {photoURL ? (
-                  <img src={photoURL} alt="Profile" className="w-full h-full object-cover" />
+                  <img src={photoURL} alt="Profile" loading="lazy" className="w-full h-full object-cover" />
                 ) : (
-                  <img src={`https://ui-avatars.com/api/?name=${user?.email || 'User'}&background=random`} alt="Profile" className="w-full h-full object-cover" />
+                  <img src={`https://ui-avatars.com/api/?name=${user?.email || 'User'}&background=random`} alt="Profile" loading="lazy" className="w-full h-full object-cover" />
                 )}
                 <div onClick={() => fileInputRef.current?.click()} className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                   <Camera className="w-6 h-6 text-white" />
@@ -381,6 +435,7 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
                             src={`https://flagcdn.com/w20/${selectedCountryCode.toLowerCase()}.png`} 
                             width="20" 
                             alt={selectedCountryCode}
+                            loading="lazy"
                             className="rounded-sm shrink-0"
                           />
                           <span className="font-medium text-xs">{phoneCode}</span>
@@ -420,6 +475,7 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
                                     src={`https://flagcdn.com/w20/${country.code.toLowerCase()}.png`} 
                                     width="20" 
                                     alt={country.name}
+                                    loading="lazy"
                                     className="rounded-sm shrink-0"
                                   />
                                   <span className="text-zinc-900 dark:text-zinc-100 truncate flex-1">{country.name}</span>
@@ -496,7 +552,7 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
         <div className="flex justify-end pt-4">
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || !hasChanges}
             className="flex items-center gap-2 px-6 py-2.5 bg-black dark:bg-white text-white dark:text-black rounded-full text-sm font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {isSaving ? (

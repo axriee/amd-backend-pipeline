@@ -219,7 +219,7 @@ export function LibraryView({ showToast, user, activeProjectId, onClearActivePro
                <video src={videoUrl} poster={selectedProject.thumbnail} controls className="w-full h-full object-cover" />
              ) : (
                <>
-                 <img src={selectedProject.thumbnail} alt="Video preview" className="w-full h-full object-cover opacity-50" />
+                 <img src={selectedProject.thumbnail} alt="Video preview" loading="lazy" className="w-full h-full object-cover opacity-50" />
                  <div className="absolute inset-0 flex items-center justify-center">
                    <div className="w-16 h-16 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center">
                       <div className="w-0 h-0 border-t-8 border-t-transparent border-l-[16px] border-l-white border-b-8 border-b-transparent ml-1"></div>
@@ -327,7 +327,7 @@ export function LibraryView({ showToast, user, activeProjectId, onClearActivePro
               }}
             >
               <div className="aspect-video relative overflow-hidden bg-zinc-100 dark:bg-zinc-950 pointer-events-none">
-                <img src={project.thumbnail} alt={project.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                <img src={project.thumbnail} alt={project.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                 
                 {/* Selection Checkbox */}
                 {isSelectionMode && (

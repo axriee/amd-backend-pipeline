@@ -152,7 +152,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                     }}
                   >
                     <div className="w-10 h-10 rounded overflow-hidden bg-zinc-100 dark:bg-zinc-800 flex-shrink-0">
-                       <img src={project.thumbnail || 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=100&h=100&fit=crop'} alt={project.title} className="w-full h-full object-cover" />
+                       <img src={project.thumbnail || 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=100&h=100&fit=crop'} alt={project.title} loading="lazy" className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">{project.title}</p>
@@ -293,7 +293,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
           {credits ? Math.max(0, credits.max - credits.used) : (isGuest ? 50 : 50)} {t("header.credits")}
         </div>
         <button className="w-8 h-8 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden ml-2 border border-zinc-300 dark:border-zinc-700 hover:opacity-80 transition-opacity cursor-pointer" onClick={() => {          if (isGuest) {            if (onLoginClick) onLoginClick('To access this feature you must log in and sign up first.'); else showToast('Please sign in to access your profile.');          } else if (onProfileClick) {            onProfileClick();          }        }}>
-          {isGuest ? <div className="w-full h-full flex items-center justify-center bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"><UserIcon className="w-4 h-4" /></div> : <img src={photoURL || `https://ui-avatars.com/api/?name=${user?.email || 'User'}&background=random`} alt="Profile" className="w-full h-full object-cover" />}
+          {isGuest ? <div className="w-full h-full flex items-center justify-center bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"><UserIcon className="w-4 h-4" /></div> : <img src={photoURL || `https://ui-avatars.com/api/?name=${user?.email || 'User'}&background=random`} alt="Profile" loading="lazy" className="w-full h-full object-cover" />}
         </button>
       </div>
     </header>
