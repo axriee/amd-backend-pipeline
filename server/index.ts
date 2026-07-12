@@ -274,14 +274,17 @@ export async function startServer({
       }
 
       try {
-        const result = await analyzeVideoContent(tempVideoPath);
+        const summary = await analyzeVideoContent(tempVideoPath);
         
         // Clean up immediately after successful analysis
         if (fs.existsSync(tempVideoPath)) {
           fs.unlinkSync(tempVideoPath);
         }
 
-        res.json(result);
+        const modelPref = req.body.modelPref || 'vision';
+        const captions = await generateStyledCaptions(summary, modelPref);
+
+        res.json({ summary, captions });
       } catch (error: any) {
         console.error("Pipeline Error:", error);
         
@@ -321,6 +324,10 @@ export async function startServer({
   return app;
 }
 
-if (require.main === module) {
+const isMain = typeof require !== 'undefined' 
+  ? require.main === module 
+  : process.argv[1]?.match(/server[/\\]index\.(ts|js)$/);
+
+if (isMain) {
   startServer().catch(console.error);
 }

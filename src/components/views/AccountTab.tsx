@@ -15,6 +15,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   
   const [show2FAModal, setShow2FAModal] = useState(false);
@@ -93,7 +94,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
 
   const handleSendOTP = () => {
     if (twoFAPhone.length === 0) {
-      showToast('Please enter a phone number');
+      showToast(t('accountTab.enterPhoneNumber'));
       return;
     }
     // Simulate sending OTP
@@ -182,10 +183,10 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
     if (!user || !user.email) return;
     try {
       await sendPasswordResetEmail(auth, user.email);
-      showToast('Password reset email sent. Please check your inbox.');
+      showToast(t('auth.resetEmailSent'));
     } catch (error: any) {
       console.error(error);
-      showToast('Failed to send reset email.');
+      showToast(t('accountTab.sendResetFailed'));
     }
   };
 
@@ -194,15 +195,16 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
     if (!user || !user.email) return;
 
     if (newPassword.length < 8) {
-      showToast('Password must be at least 8 characters');
+      setPasswordError(t('accountTab.passwordTooShort'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      showToast('New passwords do not match');
+      setPasswordError(t('accountTab.passwordsNotMatch'));
       return;
     }
 
+    setPasswordError('');
     setIsUpdatingPassword(true);
     try {
       if (hasPassword) {
@@ -223,7 +225,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
         createdAt: serverTimestamp()
       }).catch(e => console.error("Failed to add password notification", e));
       
-      showToast('Password is changed');
+      showToast(t('accountTab.passwordChanged'));
       setShowPasswordModal(false);
       setCurrentPassword('');
       setNewPassword('');
@@ -231,13 +233,13 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
     } catch (error: any) {
       console.error(error);
       if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        showToast('Incorrect current password');
+        setPasswordError(t('accountTab.incorrectPassword'));
       } else if (error.code === 'auth/weak-password') {
-        showToast('New password is too weak');
+        setPasswordError(t('accountTab.weakPassword'));
       } else if (error.code === 'auth/requires-recent-login') {
-        showToast('Please sign out and sign in again to set a password');
+        setPasswordError(t('accountTab.requiresRecentLogin'));
       } else {
-        showToast('Failed to update password');
+        setPasswordError(t('accountTab.failedUpdate'));
       }
     } finally {
       setIsUpdatingPassword(false);
@@ -253,10 +255,10 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
             {twoFAStep === 'phone' && (
               <>
                 <h3 className="text-xl font-semibold text-zinc-900 dark:text-white mb-2">Enable 2FA</h3>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6">Enter your phone number to receive a verification code.</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6">{t('accountTab.verifyPhone')}</p>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Phone Number</label>
+                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">{t('profile.phoneNumber')}</label>
                     <input 
                       type="tel" 
                       value={twoFAPhone}
@@ -395,12 +397,12 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-zinc-200 dark:border-zinc-800">
             <h3 className="text-lg font-bold text-zinc-900 dark:text-white mb-4">
-              {hasPassword ? 'Update Password' : 'Set Password'}
+              {hasPassword ? t('accountTab.updatePassword') : t('accountTab.setPassword')}
             </h3>
             <form onSubmit={handleUpdatePassword} className="space-y-4">
               {hasPassword && (
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Current Password</label>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">{t('accountTab.currentPassword')}</label>
                   <input 
                     type="password" 
                     value={currentPassword}
@@ -411,7 +413,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">New Password</label>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">{t('accountTab.newPassword')}</label>
                 <input 
                   type="password" 
                   value={newPassword}
@@ -422,7 +424,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Confirm New Password</label>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">{t('accountTab.confirmNewPassword')}</label>
                 <input 
                   type="password" 
                   value={confirmPassword}
@@ -433,10 +435,15 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
                 />
               </div>
               
+              {passwordError && (
+                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                  <p className="text-sm font-medium text-red-600 dark:text-red-400 text-center">{passwordError}</p>
+                </div>
+              )}
               <div className="flex justify-end gap-3 mt-6">
                 <button
                   type="button"
-                  onClick={() => setShowPasswordModal(false)}
+                  onClick={() => { setShowPasswordModal(false); setPasswordError(''); }}
                   className="px-4 py-2 rounded-xl text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                 >
                   {t('accountTab.cancel')}
@@ -446,7 +453,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
                   disabled={isUpdatingPassword}
                   className="px-4 py-2 rounded-xl text-sm font-medium bg-black dark:bg-white text-white dark:text-black hover:opacity-80 transition-opacity disabled:opacity-50"
                 >
-                  {isUpdatingPassword ? (hasPassword ? 'Updating...' : 'Setting...') : (hasPassword ? 'Update Password' : 'Set Password')}
+                  {isUpdatingPassword ? (hasPassword ? t('accountTab.updating') : t('accountTab.setting')) : (hasPassword ? t('accountTab.updatePassword') : t('accountTab.setPassword'))}
                 </button>
               </div>
             </form>
@@ -502,7 +509,7 @@ export function AccountTab({ showToast, user }: { showToast: (msg: string) => vo
                   onClick={handleResetPasswordEmail}
                   className="px-4 py-2 border border-zinc-200 dark:border-zinc-700 rounded-lg text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-zinc-900 dark:text-zinc-100"
                 >
-                  Reset via Email
+                  {t('accountTab.resetViaEmail')}
                 </button>
               )}
               <button 

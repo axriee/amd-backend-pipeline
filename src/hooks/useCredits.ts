@@ -57,7 +57,8 @@ export function useCredits(user: any) {
         unsubscribe = () => clearInterval(intervalId);
       });
     } else {
-      fetchCredits();
+      const timer = setTimeout(() => fetchCredits(), 0);
+      unsubscribe = () => clearTimeout(timer);
     }
 
     return () => {

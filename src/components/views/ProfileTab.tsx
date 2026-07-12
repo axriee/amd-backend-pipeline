@@ -421,7 +421,7 @@ export function ProfileTab({ user, showToast, onProfileUpdate }: { user?: User |
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5 flex items-center gap-2">
                     <Phone className="w-4 h-4 text-zinc-400" />
-                    Phone Number
+                    {t("profile.phoneNumber")}
                   </label>
                   <div className="flex gap-2">
                     <div className="relative" ref={dropdownRef}>

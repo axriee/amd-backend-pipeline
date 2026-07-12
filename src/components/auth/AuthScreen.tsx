@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { auth, googleProvider, db } from '../../lib/firebase';
-import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { X } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
+
 const getFirebaseErrorMessage = (error: any): string => {
   const code = error?.code || '';
   if (code === 'auth/email-already-in-use') return 'This email is already registered. Please sign in instead.';
@@ -16,6 +18,7 @@ const getFirebaseErrorMessage = (error: any): string => {
 };
 
 export function AuthScreen({ onAuthSuccess, onGuestLogin, isModal, onClose, message }: { onAuthSuccess: (apiResponse?: any) => void, onGuestLogin: () => void, isModal?: boolean, onClose?: () => void, message?: string }) {
+  const { t } = useLanguage();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,6 +84,24 @@ export function AuthScreen({ onAuthSuccess, onGuestLogin, isModal, onClose, mess
         setTimeout(() => setIsShaking(false), 500);
         return;
       }
+
+      // Check if email already exists to prevent double signup exploit
+      try {
+        const methods = await fetchSignInMethodsForEmail(auth, email);
+        if (methods.length > 0) {
+          setError(methods.includes('google.com') 
+            ? 'This email is already registered with Google. Please "Continue with Google" to sign in.' 
+            : 'This email is already registered. Please sign in instead.');
+          setIsShaking(true);
+          setTimeout(() => setIsShaking(false), 500);
+          return;
+        }
+      } catch (err: any) {
+        // Fallback if email enumeration protection is enabled or network fails
+        if (err.code !== 'auth/user-not-found') {
+          console.warn('Failed to check sign-in methods', err);
+        }
+      }
     }
 
     setLoading(true);
@@ -120,10 +141,17 @@ export function AuthScreen({ onAuthSuccess, onGuestLogin, isModal, onClose, mess
     setError('');
     setSuccessMsg('');
     try {
+      // Send the request blindly to prevent email enumeration attacks
       await sendPasswordResetEmail(auth, email);
-      setSuccessMsg('Password reset email sent! Please check your inbox.');
+      // Always show success message even if account doesn't exist
+      setSuccessMsg(t('auth.resetEmailSent'));
     } catch (err: any) {
-      setError(getFirebaseErrorMessage(err));
+      // Still catch network errors, but ignore user-not-found
+      if (err.code !== 'auth/user-not-found') {
+        setError('Unable to process request. Please try again later.');
+      } else {
+        setSuccessMsg(t('auth.resetEmailSent'));
+      }
     } finally {
       setLoading(false);
     }

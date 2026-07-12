@@ -182,7 +182,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
             {showNotifications && (
               <div className="absolute top-full right-0 mt-4 w-80 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-lg z-50 overflow-hidden flex flex-col">
                 <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                  <h3 className="font-semibold text-zinc-900 dark:text-white">Notifications</h3>
+                  <h3 className="font-semibold text-zinc-900 dark:text-white">{t('notif.title')}</h3>
                   {notifications.length > 0 && (
                     <div className="flex gap-2">
                       {selectedNotifs.size > 0 ? (
@@ -196,7 +196,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                             setSelectedNotifs(new Set());
                           }}
                         >
-                          Delete Selected
+                          {t('notif.deleteSelected')}
                         </button>
                       ) : (
                         <button 
@@ -207,7 +207,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                             }
                           }}
                         >
-                          Clear All
+                          {t('notif.clearAll')}
                         </button>
                       )}
                     </div>
@@ -215,7 +215,7 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                 </div>
                 <div className="max-h-96 overflow-y-auto">
                   {notifications.length === 0 ? (
-                    <div className="p-4 text-center text-zinc-500 dark:text-zinc-400 text-sm">No notifications yet.</div>
+                    <div className="p-4 text-center text-zinc-500 dark:text-zinc-400 text-sm">{t('notif.empty')}</div>
                   ) : (
                     notifications.map(notif => {
                       const isSelectionMode = selectedNotifs.size > 0;
@@ -277,8 +277,24 @@ export function TopHeader({ showToast, user, isGuest, onProfileClick, onLoginCli
                           />
                         )}
                         <div className="flex-grow">
-                          <h4 className="font-medium text-sm text-zinc-900 dark:text-white mb-1">{notif.title}</h4>
-                          <p className="text-xs text-zinc-600 dark:text-zinc-400">{notif.message}</p>
+                          <h4 className="font-medium text-sm text-zinc-900 dark:text-white mb-1">
+                            {notif.type === 'WELCOME' ? t('notif.welcomeTitle') : 
+                             notif.type === 'SECURITY' ? t('notif.securityTitle') : 
+                             notif.type === 'PROJECT_COMPLETED' ? t('notif.projectCompletedTitle') : 
+                             notif.title}
+                          </h4>
+                          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                            {notif.type === 'WELCOME' ? t('notif.welcomeMessage') : 
+                             notif.type === 'SECURITY' ? t('notif.securityMessage') : 
+                             notif.type === 'PROJECT_COMPLETED' ? (() => {
+                               const match = notif.message.match(/Your project "([^"]+)"/);
+                               if (match && match[1]) {
+                                 return t('notif.projectCompletedMessage').replace('{project}', match[1]);
+                               }
+                               return t('notif.projectCompletedMessageGeneric');
+                             })() : 
+                             notif.message}
+                          </p>
                         </div>
                       </div>
                     )})

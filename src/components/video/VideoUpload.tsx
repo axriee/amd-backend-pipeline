@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { CloudUpload, AlertTriangle, Video as VideoIcon, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface VideoUploadProps {
   onValidFile: (file: File) => void;
@@ -14,6 +15,7 @@ interface VideoUploadProps {
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
 
 export function VideoUpload({ onValidFile, stagedFile, onGenerate, onClearFile, disabled, disabledMessage }: VideoUploadProps) {
+  const { t } = useLanguage();
   const [dragActive, setDragActive] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -138,11 +140,11 @@ export function VideoUpload({ onValidFile, stagedFile, onGenerate, onClearFile, 
         <div className="w-16 h-16 rounded-full bg-zinc-50 dark:bg-zinc-800 flex items-center justify-center mb-6 shadow-sm border border-zinc-200 dark:border-zinc-700 transition-colors">
           <CloudUpload className="w-8 h-8 text-zinc-900 dark:text-white" />
         </div>
-        <p className="text-xl font-display font-semibold text-zinc-900 dark:text-white mb-2">Drag and drop video files</p>
+        <p className="text-xl font-display font-semibold text-zinc-900 dark:text-white mb-2">{t('app.dragAndDrop')}</p>
         <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-8 font-serif italic">MP4, MOV, or WEBM (Max 50MB)</p>
 
         <button className="px-8 py-3 rounded-full bg-black dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors text-sm font-medium shadow-sm" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
-          Browse Files
+          {t('app.browseFiles')}
         </button>
       </div>
 
